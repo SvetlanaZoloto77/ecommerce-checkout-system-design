@@ -1,0 +1,26 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Покупатель" as Customer
+actor "Складская БД" as WarehouseDB
+actor "Платёжная система" as PaymentGateway
+
+rectangle "Интернет-магазин (Модуль Checkout)" {
+  usecase "Выбор товара" as UC_Select
+  usecase "Оформление заказа" as UC_Checkout
+  usecase "Проверить наличие" as UC_CheckStock
+  usecase "Оплатить заказ" as UC_Pay
+  usecase "Уведомить клиента" as UC_Notify
+
+  UC_Checkout ..> UC_CheckStock : <<include>>
+  UC_Checkout ..> UC_Pay : <<include>>
+  UC_Pay ..> UC_Notify : <<include>>
+}
+
+Customer --> UC_Select
+Customer --> UC_Checkout
+UC_CheckStock --> WarehouseDB
+UC_Pay --> PaymentGateway
+@enduml

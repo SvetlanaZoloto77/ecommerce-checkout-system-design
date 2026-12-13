@@ -1,0 +1,62 @@
+@startuml
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+
+actor "Покупатель" as User
+
+box "Внутренний контур интернет-магазина" #F0F8FF
+participant "Экран: Корзина" as CartUI
+participant "Модуль: Заказ" as OrderService
+database "Складская БД" as StockDB
+end box
+
+box "Внешние интеграции (API)" #F2FFF2
+participant "Платёжная система" as PaymentSys
+participant "Email-сервис" as EmailService
+end box
+
+== Сценарий успешной покупки товара ==
+
+User -> CartUI : 1. Нажать "Оформить заказ"
+activate CartUI
+
+CartUI -> OrderService : 2. Инициализировать оформление()
+activate OrderService
+
+OrderService -> StockDB : 3. GET /api/v1/stock/check (ID товара)
+activate StockDB
+note over OrderService, StockDB : Синхронный вызов (проверка наличия)
+StockDB --> OrderService : 4. Товар в наличии (HTTP 200 OK)
+deactivate StockDB
+
+OrderService -> OrderService : 5. Создать запись заказа (Статус: Новый)
+note right of OrderService : Создание объекта "Заказ"
+
+OrderService --> CartUI : 6. Ссылка на форму оплаты
+deactivate OrderService
+
+CartUI --> User : 7. Перенаправление на страницу оплаты
+deactivate CartUI
+
+User -> PaymentSys : 8. Ввод реквизитов карты и подтверждение
+activate PaymentSys
+note over User, PaymentSys : Синхронный вызов (оплата)
+PaymentSys -> PaymentSys : 9. Провести транзакцию()
+PaymentSys --> User : 10. Результат: Оплата успешна!
+
+PaymentSys -> OrderService : 11. POST /api/v1/payments/webhook (Успех)
+deactivate PaymentSys
+activate OrderService
+
+OrderService -> OrderService : 12. Обновить статус заказа (Оплачен)
+
+OrderService ->> EmailService : 13. POST /api/v1/send-email (Данные чека)
+activate EmailService
+note over OrderService, EmailService : Асинхронное уведомление
+
+OrderService --> User : 14. Показ экрана "Спасибо за покупку!"
+deactivate OrderService
+
+EmailService --> User : 15. Отправка письма с чеком на email
+deactivate EmailService
+@enduml
